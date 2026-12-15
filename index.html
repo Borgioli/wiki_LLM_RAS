@@ -56,6 +56,9 @@ main:focus{outline:none}
 .skip:focus{top:8px}
 .square{border-radius:7px;width:34px;height:34px;flex:none}
 .square:hover{background:var(--hover)}
+#toggle .toggle-label{display:none}
+#toggle[aria-expanded="false"]{width:auto;gap:6px;padding:0 7px;color:var(--accent);background:var(--active)}
+#toggle[aria-expanded="false"] .toggle-label{display:inline;font-size:13px;font-weight:600}
 kbd{padding:2px 6px;border:1px solid var(--line);background:var(--paper);border-radius:5px;display:inline-block;color:var(--muted);font:12px/1.35 Inter,sans-serif;letter-spacing:0;white-space:nowrap}
 /* Library navigation */
 aside{width:var(--side);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--sidebar);z-index:5;transition:transform .22s}
@@ -76,6 +79,10 @@ aside{width:var(--side);position:fixed;inset:0 auto 0 0;display:flex;flex-direct
 #navigation h3{border-top:1px solid var(--line);margin:23px 12px 11px;padding-top:23px}
 .folder{gap:0;padding:0;height:38px;margin-bottom:2px}
 .folder a{padding-left:13px;gap:13px;flex:1;height:100%}
+.folder.catalog a{gap:9px;font-weight:600}
+.folder.catalog button{width:31px}
+.folder.catalog small{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.folder.catalog small:after{content:attr(data-count)}
 .folder .icon{color:var(--tone);fill:color-mix(in srgb,var(--pigment) 14%,transparent)}
 .folder button{height:100%;width:38px}
 .folder button .icon{color:var(--muted);fill:none}
@@ -659,7 +666,7 @@ article details[open] summary{margin-bottom:14px}
 <button class="scrim" data-action="toggle" aria-label="Dismiss sidebar" tabindex="-1"></button>
 <div id="workspace">
   <header>
-    <button class="square" data-action="toggle" id="toggle" aria-label="Toggle sidebar" aria-controls="sidebar" data-icon="panel"></button>
+    <button class="square" data-action="toggle" id="toggle" aria-label="Toggle Topics sidebar" aria-controls="sidebar"><span data-icon="panel"></span><span class="toggle-label">Topics</span></button>
     <span class="divider"></span>
     <nav id="trail" aria-label="Breadcrumb"></nav>
     <div class="tools">
@@ -1559,13 +1566,20 @@ function showSidebar(open){
   $('#sidebar').inert=mobile.matches?!open:narrow;
   $('#workspace').inert=mobile.matches&&open;
 }
+function revealTopics(){
+  const nav=$('#navigation'), heading=nav.querySelector('h3').getBoundingClientRect();
+  const folders=nav.querySelectorAll('.folder.catalog'), bounds=nav.getBoundingClientRect();
+  if(heading.top<bounds.top||folders[folders.length-1]?.getBoundingClientRect().bottom>bounds.bottom){
+    nav.scrollTop+=heading.top-bounds.top-8;
+  }
+}
 function navigation(){
   const active=({study:'graph',paper:'library'})[page]||page;
   const nav=Object.entries(pages).map(([key,label])=>`<a class="nav-item ${active===key?'active':''}" href="#${key}">${icon(key)}${esc(label)}${key==='bookmark'&&bookmarks.size?`<small>${bookmarks.size}</small>`:''}</a>`).join('');
-  const tree=sections.map(({name:t,url,items})=>{
+  const tree=sections.map(({name:t,url,items,caption})=>{
     const open=expanded.has(t);
-    return `<div class="folder ${color(t)} ${topic===t?'active':''}">
-      <a href="${url}">${icon('folder')}${esc(t)}</a>
+    return `<div class="folder ${color(t)} ${caption?'catalog':''} ${topic===t?'active':''}">
+      <a href="${url}">${icon('folder')}${esc(t)}${caption?`<small aria-hidden="true" data-count="${items.length}"></small>`:''}</a>
       <button data-folder="${esc(t)}" aria-label="Toggle ${esc(t)} notes" aria-expanded="${open}">${icon(open?'down':'right',14)}</button></div>
       ${open?`<div class="branch">${items.map(n=>`<a class="${title===n.title?'current':''}" href="${link(n.title)}">${esc(n.title)}</a>`).join('')}</div>`:''}`;
   }).join('');
@@ -1774,7 +1788,8 @@ const actions={
   toggle(){
     if(!mobile.matches){narrow=!narrow;store('collapse',narrow)}
     showSidebar(!document.body.classList.contains('open'));
-    if(document.body.classList.contains('open'))$('.close').focus();
+    if(!$('#sidebar').inert)revealTopics();
+    if(document.body.classList.contains('open'))$('.close').focus({preventScroll:true});
   },
   theme(){dark=!dark;store('dark',dark); setTheme()},
   random(){
@@ -1836,6 +1851,13 @@ mobile.addEventListener('change',()=>showSidebar(false));
 window.addEventListener('hashchange',()=>{render();main.focus({preventScroll:true})});
 setTheme();
 render();
+// A Topics link reveals the sidebar without changing the saved layout.
+if(new URLSearchParams(location.search).get('sidebar')==='topics'){
+  narrow=false;
+  showSidebar(true);
+  revealTopics();
+  if(mobile.matches)$('#navigation .folder a').focus({preventScroll:true});
+}
 
 </script>
 </body>
